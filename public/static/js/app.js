@@ -506,6 +506,7 @@ function renderCheckout(){
     }
     const qr=$('#upiQr'),status=$('#upiQrStatus');
     if(!qr||!status)return;
+    qr.style.display='grid';
     status.textContent='Preparing secure payment link…';
     try{
       const session=await syncSharedSession();
@@ -517,6 +518,7 @@ function renderCheckout(){
       if(!pollTimer)pollTimer=setInterval(()=>{void pollSharedPayment()},2500);
     }catch(error){
       qr.replaceChildren();
+      qr.style.display='none';
       status.textContent=error.message;
       const link=$('#upiPaymentLink');
       if(link)link.hidden=true;

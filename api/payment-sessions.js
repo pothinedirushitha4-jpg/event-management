@@ -22,7 +22,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     console.error('Could not create cross-device payment session.', error);
     return res.status(503).json({
-      error: 'Cross-device payments are unavailable. Configure the Upstash Redis REST environment variables in Vercel.'
+      error: 'Cross-device payments are unavailable. Configure Upstash REST credentials or Vercel KV_REST_API_URL/KV_REST_API_TOKEN.'
     });
   }
 };

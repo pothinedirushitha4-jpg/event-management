@@ -6,12 +6,12 @@ NEONVERSE is an event-booking demo with a Flask/SQLite local backend and a brows
 
 Import this repository into Vercel and deploy with the included `vercel.json`. It serves the static `public/` site and the small functions in `api/`.
 
-For cross-device checkout QR confirmation, create an Upstash Redis database and add these environment variables in **Vercel → Project Settings → Environment Variables**:
+For cross-device checkout QR confirmation, create/connect an Upstash Redis database in Vercel and set its REST environment variables in **Vercel → Project Settings → Environment Variables**:
 
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 
-Set them for the deployment environments you use, then redeploy. The QR opens an animated confirmation page on the scanned device; after the simulated confirmation, the original checkout page creates and displays the ticket. Temporary checkout sessions expire after 15 minutes. Keep the original checkout page open until its ticket appears.
+The app also accepts `KV_REST_API_URL` and `KV_REST_API_TOKEN` from a Vercel KV-compatible integration. Set a matching URL/token pair for the deployment environments you use, then redeploy. The QR opens an animated confirmation page on the scanned device; after the simulated confirmation, the original checkout page creates and displays the ticket. Temporary checkout sessions expire after 15 minutes. Keep the original checkout page open until its ticket appears.
 
 Accounts, bookings, and tickets remain in the original browser's local storage and do not sync across devices. The QR payment button is simulated and never charges money. Admin tools and secure ticket check-in are unavailable on the static deployment. Do not enter real passwords or payment information.
 
