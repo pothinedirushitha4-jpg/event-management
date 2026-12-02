@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070710">
+  <title>Ticket verification · NEONVERSE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ticket-verify.css') }}">
+</head>
+<body class="ticket-verification-page">
+  <main class="ticket-verification">
+    <a class="brand" href="{{ url_for('index') }}"><i class="fa-solid fa-bolt"></i>NEON<em>VERSE</em></a>
+    <section class="ticket-verification-card">
+      <span class="ticket-verification-status {{ state }}">
+        {% if state == 'valid' %}VALID TICKET{% elif state == 'checked_in' %}ALREADY CHECKED IN{% else %}INVALID TICKET{% endif %}
+      </span>
+      <h1>
+        {% if state == 'valid' %}Ticket verified{% elif state == 'checked_in' %}Ticket already used{% else %}Ticket not valid{% endif %}
+      </h1>
+      {% if ticket %}
+        <dl class="ticket-verification-details">
+          <div><dt>Event</dt><dd>{{ ticket["event_name"] }}</dd></div>
+          <div><dt>Ticket type</dt><dd>{{ ticket["ticket_type"] }}</dd></div>
+          <div><dt>Date and time</dt><dd>{{ ticket["event_date"] }} · {{ ticket["event_time"] }}</dd></div>
+          <div><dt>Venue</dt><dd>{{ ticket["venue"] }}, {{ ticket["city"] }}</dd></div>
+          {% if is_admin %}<div><dt>Attendee</dt><dd>{{ ticket["attendee_name"] }}</dd></div>{% endif %}
+        </dl>
+      {% endif %}
+      {% if message %}<p class="ticket-verification-message">{{ message }}</p>
+      {% elif state == 'valid' and not is_admin %}<p class="ticket-verification-message">This ticket is valid. Only an event administrator can check it in.</p>
+      {% elif state == 'checked_in' %}<p class="ticket-verification-message">This ticket has already been checked in and cannot be used again.</p>
+      {% elif state == 'invalid' %}<p class="ticket-verification-message">This ticket is missing, unpaid, or belongs to a cancelled booking.</p>
+      {% endif %}
+      {% if state == 'valid' and is_admin %}
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf }}">
+          <button class="btn btn-primary" type="submit">CHECK IN TICKET</button>
+        </form>
+      {% elif state == 'valid' %}
+        <a class="btn btn-outline" href="{{ url_for('index') }}#login">Administrator sign in</a>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
