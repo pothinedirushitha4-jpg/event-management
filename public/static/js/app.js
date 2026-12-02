@@ -34,6 +34,18 @@ async function apiRequest(path,options={}){
   if(!response.ok)throw new Error(result.error||'The request could not be completed.');
   return result;
 }
+async function sharedPaymentRequest(path,method='GET',body){
+  const options={method,cache:'no-store'};
+  if(body){
+    options.headers={'Content-Type':'application/json'};
+    options.body=JSON.stringify(body);
+  }
+  const response=await fetch(path,options);
+  let result;
+  try{result=await response.json()}catch{throw new Error('The payment service returned an invalid response.')}
+  if(!response.ok)throw new Error(result.error||'The payment request could not be completed.');
+  return result;
+}
 async function refreshBackendState(){
   const state=await apiRequest('/api/bootstrap');
   Object.entries({
@@ -111,6 +123,8 @@ function loader(){
 
 function route(){
   if(STATIC_DEMO){
+    const paymentMatch=location.pathname.match(/^\/pay\/([^/]+)\/?$/);
+    if(paymentMatch){renderRemotePaymentPage(paymentMatch[1]);return}
     const ticketMatch=location.pathname.match(/^\/tickets\/([A-Za-z0-9_-]+)\/?$/);
     if(ticketMatch){renderLocalTicketPage(ticketMatch[1]);return}
   }
@@ -408,15 +422,110 @@ function renderCheckout(){
       <p class="payment-disclaimer"><i class="fa-solid fa-circle-info"></i> Demo only. No real payment credentials or money involved.</p>
     </section>
   </div><div id="processingOverlay" class="processing-overlay"><div class="processing-card"><div class="processing-ring"></div><h3>Processing payment</h3><p>Confirming your demo transaction…</p></div></div>`);
-  let method='UPI';
+  let method='UPI',sharedSession=null,pollTimer=null,polling=false,paymentStarting=false;
+  let sessionSync=Promise.resolve();
   const formatMoneyPaise=p=>PaymentService.money(p).toLocaleString('en-IN',{style:'currency',currency:'INR'});
   const updateTotals=()=>{$('#checkoutTotals').innerHTML=`<div class="checkout-line"><span>Subtotal</span><strong>${formatMoneyPaise(checkout.subtotalPaise)}</strong></div><div class="checkout-line discount"><span>Discount${checkout.couponCode?' · '+checkout.couponCode:''}</span><strong>-${formatMoneyPaise(checkout.discountPaise)}</strong></div><div class="checkout-line"><span>Tax (18%)</span><strong>${formatMoneyPaise(checkout.taxPaise)}</strong></div><div class="checkout-line grand-total"><span>Final payable</span><strong>${formatMoneyPaise(checkout.finalAmountPaise)}</strong></div>`;$('#payAmount').textContent=formatMoneyPaise(checkout.finalAmountPaise)};
+  const sharedSessionDetails=()=>({
+    checkoutId:checkout.checkoutId,eventName:event.title,eventDate:event.date,eventTime:event.startTime,
+    venue:event.venue,city:event.city,ticketType:checkout.ticketType,quantity:checkout.quantity,
+    amountPaise:checkout.finalAmountPaise
+  });
+  const syncSharedSession=()=>{
+    const operation=sessionSync.then(async()=>{
+      if(!sharedSession)sharedSession=await sharedPaymentRequest('/api/payment-sessions','POST',sharedSessionDetails());
+      else await sharedPaymentRequest(`/api/payment-sessions/${encodeURIComponent(sharedSession.token)}`,'PUT',sharedSessionDetails());
+      return sharedSession;
+    });
+    sessionSync=operation.catch(()=>null);
+    return operation;
+  };
+  const runDemoPayment=async(paymentMethod,details)=>{
+    const button=$('#payNow');
+    if(paymentStarting||!button)return;
+    paymentStarting=true;
+    button.disabled=true;button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> PROCESSING';
+    $('#processingOverlay').classList.add('active');
+    try{
+      await new Promise(resolve=>setTimeout(resolve,1500));
+      const result=await apiRequest('/api/checkout',{
+        method:'POST',
+        body:JSON.stringify({
+          checkoutId:checkout.checkoutId,eventId:checkout.eventId,ticketType:checkout.ticketType,quantity:checkout.quantity,
+          couponCode:checkout.couponCode,paymentMethod,details
+        })
+      });
+      await refreshBackendState();
+      $('#processingOverlay').classList.remove('active');
+      clearInterval(pollTimer);pollTimer=null;
+      if(result.status==='SUCCESS'){
+        sessionStorage.setItem('neonverse_payment_result',JSON.stringify({
+          transactionId:result.transactionId,bookingId:result.booking.id,status:result.status
+        }));
+        location.hash='dashboard/payment_success';
+      }else{
+        sessionStorage.setItem('neonverse_payment_result',JSON.stringify({
+          transactionId:result.transactionId,status:result.status,reason:result.reason
+        }));
+        location.hash='dashboard/payment_failure';
+      }
+    }catch(error){
+      paymentStarting=false;
+      $('#processingOverlay').classList.remove('active');
+      button.disabled=false;
+      button.innerHTML='RETRY PAYMENT';
+      toast('Payment could not be completed',error.message,'error');
+    }
+  };
+  const pollSharedPayment=async()=>{
+    if(polling||paymentStarting||!sharedSession)return;
+    polling=true;
+    try{
+      const state=await sharedPaymentRequest(`/api/payment-sessions/${encodeURIComponent(sharedSession.token)}`);
+      if(state.status==='paid'){
+        clearInterval(pollTimer);pollTimer=null;
+        const status=$('#upiQrStatus');
+        if(status)status.textContent='Payment confirmed. Preparing your ticket…';
+        await runDemoPayment('UPI',{demoScenario:'SUCCESS',upiId:'demo@upi'});
+      }
+    }catch(error){
+      if(/expired|invalid/i.test(error.message)){
+        clearInterval(pollTimer);pollTimer=null;
+        const status=$('#upiQrStatus');
+        if(status)status.textContent='This payment link expired. Refresh checkout to create a new one.';
+      }else{
+        const status=$('#upiQrStatus');
+        if(status)status.textContent='Reconnecting to payment confirmation…';
+      }
+    }finally{polling=false}
+  };
+  const updatePaymentQr=async()=>{
+    if(!STATIC_DEMO){
+      renderQrCode($('#upiQr'),`NEONVERSE-DEMO-PAYMENT|${checkout.checkoutId}|INR|${checkout.finalAmountPaise}|${$('#upiId').value.trim()||'demo@upi'}`,128);
+      return;
+    }
+    const qr=$('#upiQr'),status=$('#upiQrStatus');
+    if(!qr||!status)return;
+    status.textContent='Preparing secure payment link…';
+    try{
+      const session=await syncSharedSession();
+      const paymentUrl=new URL(`/pay/${session.token}`,location.origin).href;
+      renderQrCode(qr,paymentUrl,128);
+      status.textContent='Scan on another device; your ticket will appear here after confirmation.';
+      const link=$('#upiPaymentLink');
+      if(link){link.href=paymentUrl;link.hidden=false}
+      if(!pollTimer)pollTimer=setInterval(()=>{void pollSharedPayment()},2500);
+    }catch(error){
+      qr.replaceChildren();
+      status.textContent=error.message;
+      const link=$('#upiPaymentLink');
+      if(link)link.hidden=true;
+    }
+  };
   const renderPaymentForm=()=>{
     if(method==='UPI') {
-      $('#paymentForm').innerHTML=`<div class="upi-layout"><div class="upi-form"><div class="field"><label>Demo UPI ID</label><input id="upiId" value="demo@upi"></div><p class="upi-hint">Use the demo ID to simulate an instant payment.</p><button class="btn btn-outline" id="verifyUpi"><i class="fa-solid fa-circle-check"></i> Verify demo UPI</button></div><div class="upi-qr"><div class="qr-caption"><i class="fa-solid fa-qrcode"></i><strong>Scan to preview</strong></div><div id="upiQr" class="qr-code"></div><small>DEMO REFERENCE ONLY</small></div></div>`;
-      const updateUpiQr=()=>renderQrCode($('#upiQr'),`NEONVERSE-DEMO-PAYMENT|${checkout.checkoutId}|INR|${checkout.finalAmountPaise}|${$('#upiId').value.trim()||'demo@upi'}`,128);
-      updateUpiQr();
-      $('#upiId').addEventListener('input',updateUpiQr);
+      $('#paymentForm').innerHTML=`<div class="upi-layout"><div class="upi-form"><div class="field"><label>Demo UPI ID</label><input id="upiId" value="demo@upi"></div><p class="upi-hint">Use the demo ID to simulate an instant payment.</p><button class="btn btn-outline" id="verifyUpi"><i class="fa-solid fa-circle-check"></i> Verify demo UPI</button></div><div class="upi-qr"><div class="qr-caption"><i class="fa-solid fa-qrcode"></i><strong>${STATIC_DEMO?'Scan to make payment':'Scan to preview'}</strong></div><div id="upiQr" class="qr-code"></div><small id="upiQrStatus" role="status">${STATIC_DEMO?'Preparing secure payment link…':'DEMO REFERENCE ONLY'}</small>${STATIC_DEMO?'<a id="upiPaymentLink" class="upi-payment-link" target="_blank" rel="noopener" hidden>Open payment page</a>':''}</div></div>`;
+      void updatePaymentQr();
     }
     if(method==='NETBANKING') $('#paymentForm').innerHTML=`<div class="bank-grid">${['SBI','HDFC Bank','ICICI Bank','Axis Bank','Kotak Mahindra Bank'].map((b,i)=>`<button class="bank-option ${i===0?'active':''}" data-bank="${b}">${b}</button>`).join('')}</div>`;
     if(method==='WALLET') $('#paymentForm').innerHTML=`<div class="wallet-card"><i class="fa-solid fa-wallet"></i><div><span>NEON DEMO Wallet</span><strong>${PaymentService.DEMO_WALLET_BALANCE.toLocaleString('en-IN',{style:'currency',currency:'INR'})}</strong></div></div>`;
@@ -428,48 +537,19 @@ function renderCheckout(){
     if(!amounts.couponCode){toast('Invalid coupon','Try NEON10, WELCOME20 or FEST50','error');couponCode=''}
     else toast('Coupon applied',`${amounts.couponCode} discount added`,'success');
     Object.assign(checkout,amounts,{couponCode:amounts.couponCode});sessionStorage.setItem('neonverse_checkout',JSON.stringify(checkout));updateTotals();
+    if(method==='UPI')void updatePaymentQr();
   };
-  $$('.payment-method').forEach(button=>button.onclick=()=>{$$('.payment-method').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false')});button.classList.add('active');button.setAttribute('aria-pressed','true');method=button.dataset.method;renderPaymentForm();bindMethodExtras()});
   const bindMethodExtras=()=>{
     if(method==='UPI') $('#verifyUpi').onclick=()=>{$('#verifyUpi').innerHTML='<i class="fa-solid fa-check"></i> Demo UPI verified';$('#verifyUpi').disabled=true};
     $$('.bank-option').forEach(b=>b.onclick=()=>{$$('.bank-option').forEach(x=>x.classList.remove('active'));b.classList.add('active')});
-  };bindMethodExtras();
+  };
+  $$('.payment-method').forEach(button=>button.onclick=()=>{$$('.payment-method').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false')});button.classList.add('active');button.setAttribute('aria-pressed','true');method=button.dataset.method;renderPaymentForm();bindMethodExtras()});
+  bindMethodExtras();
   $('#payNow').onclick=()=>{
-    const button=$('#payNow');if(button.disabled)return;
     let details={demoScenario:$('#demoScenario').value};
     if(method==='UPI')details={...details,upiId:$('#upiId')?.value};
     if(method==='NETBANKING')details={...details,bank:$('.bank-option.active')?.dataset.bank};
-    button.disabled=true;button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> PROCESSING';
-    $('#processingOverlay').classList.add('active');
-    setTimeout(async()=>{
-      try{
-        const result=await apiRequest('/api/checkout',{
-          method:'POST',
-          body:JSON.stringify({
-            checkoutId:checkout.checkoutId,eventId:checkout.eventId,ticketType:checkout.ticketType,quantity:checkout.quantity,
-            couponCode:checkout.couponCode,paymentMethod:method,details
-          })
-        });
-        await refreshBackendState();
-        $('#processingOverlay').classList.remove('active');
-        if(result.status==='SUCCESS'){
-          sessionStorage.setItem('neonverse_payment_result',JSON.stringify({
-            transactionId:result.transactionId,bookingId:result.booking.id,status:result.status
-          }));
-          location.hash='dashboard/payment_success';
-        }else{
-          sessionStorage.setItem('neonverse_payment_result',JSON.stringify({
-            transactionId:result.transactionId,status:result.status,reason:result.reason
-          }));
-          location.hash='dashboard/payment_failure';
-        }
-      }catch(error){
-        $('#processingOverlay').classList.remove('active');
-        button.disabled=false;
-        button.innerHTML='RETRY PAYMENT';
-        toast('Payment could not be completed',error.message,'error');
-      }
-    },1500);
+    void runDemoPayment(method,details);
   };
 }
 
@@ -577,6 +657,57 @@ function bindLocalTicketSound(button,status){
       status.textContent='Sound could not be played. Check your device volume and try again.';
     }
   });
+}
+
+async function renderRemotePaymentPage(token){
+  document.body.classList.add('ticket-verification-page');
+  document.title='Demo payment · NEONVERSE';
+  const paymentPath=`/api/payment-sessions/${encodeURIComponent(token)}`;
+  const renderError=message=>{
+    app.innerHTML=`<main class="ticket-verification"><a class="brand" href="/"><i class="fa-solid fa-bolt"></i>NEON<em>VERSE</em></a><section class="ticket-verification-card remote-payment-card"><span class="ticket-verification-status invalid">PAYMENT LINK</span><h1>Payment page unavailable</h1><p class="ticket-verification-message">${escapeHtml(message)}</p><a class="btn btn-outline" href="/">Back to events</a></section></main>`;
+  };
+  const renderDetails=(details,paid)=>{
+    app.innerHTML=`<main class="ticket-verification"><a class="brand" href="/"><i class="fa-solid fa-bolt"></i>NEON<em>VERSE</em></a><section class="ticket-verification-card remote-payment-card ${paid?'ticket-success-card':''}">
+      ${paid?`<div class="celebration-confetti" aria-hidden="true">${'<span></span>'.repeat(16)}</div><div class="success-mark" aria-hidden="true"><i class="fa-solid fa-check"></i></div>`:''}
+      <span class="ticket-verification-status ${paid?'valid':'invalid'}">${paid?'PAYMENT CONFIRMED':'SIMULATED PAYMENT'}</span>
+      <h1>${paid?'You’re all set!':'Confirm your payment'}</h1>
+      <p class="ticket-verification-message">${paid?'Payment confirmed. Return to the checkout device to view your ticket.':'Review the order and confirm this simulated payment. No money will be charged.'}</p>
+      <dl class="ticket-verification-details">
+        <div><dt>Event</dt><dd>${escapeHtml(details.eventName)}</dd></div>
+        <div><dt>Date and time</dt><dd>${formatDate(details.eventDate)} · ${escapeHtml(details.eventTime)}</dd></div>
+        <div><dt>Venue</dt><dd>${escapeHtml(details.venue)}, ${escapeHtml(details.city)}</dd></div>
+        <div><dt>Ticket</dt><dd>${escapeHtml(details.ticketType)} × ${details.quantity}</dd></div>
+        <div><dt>Total</dt><dd>${PaymentService.money(details.amountPaise).toLocaleString('en-IN',{style:'currency',currency:'INR'})}</dd></div>
+      </dl>
+      ${paid?'<button class="btn btn-primary" id="remotePaymentDone">DONE</button>':'<button class="btn btn-primary" id="confirmRemotePayment">MAKE PAYMENT</button>'}
+      <p class="remote-payment-note">Demo only. This button does not contact a bank or move money.</p>
+      <p class="remote-payment-status" id="remotePaymentStatus" role="status" aria-live="polite"></p>
+    </section></main>`;
+    if(paid){
+      confetti();
+      $('#remotePaymentDone').onclick=()=>{location.href='/'};
+      return;
+    }
+    $('#confirmRemotePayment').onclick=async()=>{
+      const button=$('#confirmRemotePayment'),status=$('#remotePaymentStatus');
+      button.disabled=true;
+      button.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> PROCESSING';
+      status.textContent='Confirming your demo payment…';
+      try{
+        const result=await sharedPaymentRequest(paymentPath,'POST');
+        if(result.status!=='paid')throw new Error('The payment confirmation was not recorded.');
+        renderDetails(result.details,true);
+      }catch(error){
+        button.disabled=false;
+        button.textContent='TRY AGAIN';
+        status.textContent=error.message;
+      }
+    };
+  };
+  try{
+    const result=await sharedPaymentRequest(paymentPath);
+    renderDetails(result.details,result.status==='paid');
+  }catch(error){renderError(error.message)}
 }
 
 function renderLocalTicketPage(ticketId){

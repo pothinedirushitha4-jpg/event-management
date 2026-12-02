@@ -4,6 +4,10 @@
   "outputDirectory": "public",
   "rewrites": [
     {
+      "source": "/pay/:token",
+      "destination": "/index.html"
+    },
+    {
       "source": "/tickets/:ticketId",
       "destination": "/index.html"
     }

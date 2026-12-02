@@ -15,6 +15,12 @@
 .ticket-verification-card form,.ticket-verification-card>.btn{display:flex;margin-top:20px}
 .ticket-verification-card form .btn{width:100%}
 .ticket-success-card{position:relative;isolation:isolate;overflow:hidden;text-align:center;border-color:rgba(57,255,136,.35);box-shadow:0 24px 90px rgba(0,0,0,.4),0 0 55px rgba(57,255,136,.1)}
+.remote-payment-card{position:relative;isolation:isolate;overflow:hidden;text-align:center}
+.remote-payment-card .ticket-verification-details{text-align:left}
+.remote-payment-card>.btn{width:100%;justify-content:center}
+.remote-payment-note,.remote-payment-status{color:var(--muted);font-size:12px;line-height:1.55}
+.remote-payment-note{margin:16px 0 0}
+.remote-payment-status{min-height:18px;margin:8px 0 0}
 .ticket-success-card>*:not(.celebration-confetti){position:relative;z-index:1}
 .success-mark{display:grid;place-items:center;width:82px;height:82px;margin:0 auto 18px;border:1px solid rgba(57,255,136,.65);border-radius:50%;background:radial-gradient(circle,rgba(57,255,136,.28),rgba(57,255,136,.04) 70%);color:var(--green);font-size:36px;box-shadow:0 0 35px rgba(57,255,136,.25);animation:success-pop .65s cubic-bezier(.2,1.5,.5,1) both}
 .success-mark:before,.success-mark:after{position:absolute;inset:-10px;border:1px solid rgba(57,255,136,.35);border-radius:50%;content:"";animation:success-ring 1.8s ease-out .25s infinite}
