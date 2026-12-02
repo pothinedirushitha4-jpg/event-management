@@ -26,6 +26,7 @@ class VercelStaticDeploymentTests(unittest.TestCase):
         self.assertNotIn("{{", html)
         for relative_path in (
             "static/css/style.css",
+            "static/css/campus-portal.css",
             "static/css/ticket-verify.css",
             "static/js/storage.js",
             "static/js/payment.js",

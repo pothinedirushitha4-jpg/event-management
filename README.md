@@ -1,19 +1,19 @@
-# NEONVERSE
+# CampusConnect
 
-NEONVERSE is an event-booking demo with a Flask/SQLite local backend and a browser-only Vercel deployment. The Flask template is in `event/`; shared CSS and JavaScript assets are in `public/static/`.
+CampusConnect is a university event-registration portal prototype with a Flask/SQLite local backend and a browser-based Vercel deployment. The Flask template is in `event/`; shared CSS and JavaScript assets are in `public/static/`. Replace the generic CampusConnect name and sample event information with your institution’s approved branding before presenting it as an official university service.
 
-## Deploy to Vercel (static demo)
+## Deploy to Vercel (static portal prototype)
 
 Import this repository into Vercel and deploy with the included `vercel.json`. It serves the static `public/` site and the small functions in `api/`.
 
-For cross-device checkout QR confirmation, create/connect an Upstash Redis database in Vercel and set its REST environment variables in **Vercel → Project Settings → Environment Variables**:
+The portal supports event search, category and fee filters, student registrations, saved events, digital passes, and a simulated checkout. For cross-device payment-simulation QR confirmation, create/connect an Upstash Redis database and set its **REST API URL** and **REST token** in **Vercel → Project Settings → Environment Variables**:
 
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 
-The app also accepts `KV_REST_API_URL` and `KV_REST_API_TOKEN` from a Vercel KV-compatible integration. Set a matching URL/token pair for the deployment environments you use, then redeploy. The QR opens an animated confirmation page on the scanned device; after the simulated confirmation, the original checkout page creates and displays the ticket. Temporary checkout sessions expire after 15 minutes. Keep the original checkout page open until its ticket appears.
+Use the HTTPS URL and token shown under the database’s Upstash **REST API** section; do not use a `rediss://` Redis connection URL or database password. Enable both variables for the Vercel **Production** environment and create a new Production deployment after saving them. The app also accepts `KV_REST_API_URL` and `KV_REST_API_TOKEN` from a Vercel KV-compatible integration. The QR opens an animated confirmation page on the scanned device; after the simulated confirmation, the original checkout page creates and displays the event pass. Temporary checkout sessions expire after 15 minutes. Keep the original registration page open until its pass appears.
 
-Accounts, bookings, and tickets remain in the original browser's local storage and do not sync across devices. The QR payment button is simulated and never charges money. Admin tools and secure ticket check-in are unavailable on the static deployment. Do not enter real passwords or payment information.
+Student profiles, registrations, saved events, and tickets remain in the original browser’s local storage and do not sync across devices. Payment methods are simulations only and never charge money. Admin tools and secure ticket check-in are unavailable on the static deployment. Use test account information only; do not enter real passwords or payment details.
 
 For shared accounts, bookings, or real ticket validation, deploy the Flask backend with a persistent database instead of the static Vercel demo.
 
