@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" data-app-mode="static-demo">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070710">
+  <meta name="description" content="Explore the NEONVERSE event booking demo.">
+  <title>NEONVERSE - The Future of Events</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <link rel="stylesheet" href="/static/css/style.css?v=9">
+  <link rel="stylesheet" href="/static/css/ticket-verify.css?v=2">
+</head>
+<body>
+  <aside class="static-demo-notice" role="status">STATIC DEMO — Data stays in this browser. No real payments, secure admin, or cross-device ticket checks.</aside>
+  <canvas id="particleCanvas" aria-hidden="true"></canvas>
+  <div class="cursor-glow" aria-hidden="true"></div>
+  <div id="loader" class="loader">
+    <div class="loader-orb"></div>
+    <div class="loader-logo">NEON<span>VERSE</span></div>
+    <div class="loader-ring"><div class="loader-percent">0%</div></div>
+  </div>
+  <div id="pageTransition" class="page-transition"></div>
+  <div id="app"></div>
+  <div id="modalRoot"></div>
+  <div id="toastRoot" class="toast-root"></div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="/static/js/storage.js?v=9"></script>
+  <script src="/static/js/payment.js?v=5"></script>
+  <script src="/static/js/local-demo-api.js?v=1"></script>
+  <script src="/static/js/app.js?v=10"></script>
+</body>
+</html>

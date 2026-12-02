@@ -114,3 +114,5 @@ h1,h2,h3,h4,p{margin-top:0} h1,h2,h3,h4,.brand,.logo{font-family:"Space Grotesk"
   .checkout-pay>span{font-size:10px}
   .checkout-pay>strong{font-size:14px}
 }
+.static-demo-notice{position:relative;z-index:1100;padding:8px 14px;background:rgba(255,193,71,.12);border-bottom:1px solid rgba(255,193,71,.3);color:#ffe0a0;text-align:center;font-size:11px;font-weight:700;letter-spacing:.04em}
+@media(max-width:520px){.static-demo-notice{font-size:10px;padding:7px 10px}}

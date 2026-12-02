@@ -25,8 +25,6 @@ const NV = (() => {
   };
   const uid = prefix => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`.toUpperCase();
   const seed = () => {
-    localStorage.removeItem(KEYS.users);
-    localStorage.removeItem(KEYS.session);
     if (!localStorage.getItem(KEYS.events)) {
       const categories = [
         {id:'music',name:'Music & Concerts',icon:'fa-music',color:'#ff3cac'},

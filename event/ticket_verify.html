@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#070710">
-  <title>Ticket verification · NEONVERSE</title>
+  <title>{% if state == 'valid' %}Payment successful{% else %}Ticket verification{% endif %} · NEONVERSE</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -15,13 +15,27 @@
 <body class="ticket-verification-page">
   <main class="ticket-verification">
     <a class="brand" href="{{ url_for('index') }}"><i class="fa-solid fa-bolt"></i>NEON<em>VERSE</em></a>
-    <section class="ticket-verification-card">
+    <section class="ticket-verification-card{% if state == 'valid' %} ticket-success-card{% endif %}">
+      {% if state == 'valid' %}
+        <div class="celebration-confetti" aria-hidden="true">
+          {% for piece in range(16) %}<span></span>{% endfor %}
+        </div>
+        <div class="success-mark" aria-hidden="true"><i class="fa-solid fa-check"></i></div>
+        <p class="success-kicker">DEMO PAYMENT SUCCESSFUL</p>
+      {% endif %}
       <span class="ticket-verification-status {{ state }}">
-        {% if state == 'valid' %}VALID TICKET{% elif state == 'checked_in' %}ALREADY CHECKED IN{% else %}INVALID TICKET{% endif %}
+        {% if state == 'valid' %}TICKET VERIFIED{% elif state == 'checked_in' %}ALREADY CHECKED IN{% else %}INVALID TICKET{% endif %}
       </span>
       <h1>
-        {% if state == 'valid' %}Ticket verified{% elif state == 'checked_in' %}Ticket already used{% else %}Ticket not valid{% endif %}
+        {% if state == 'valid' %}Payment successful!{% elif state == 'checked_in' %}Ticket already used{% else %}Ticket not valid{% endif %}
       </h1>
+      {% if state == 'valid' %}
+        <p class="success-subtitle">Your payment is confirmed and this ticket is ready to use.</p>
+        <button class="btn btn-outline celebration-sound" type="button" data-celebration-sound>
+          <i class="fa-solid fa-volume-high" aria-hidden="true"></i> Play celebration sound
+        </button>
+        <span class="celebration-sound-status" id="celebrationSoundStatus" role="status" aria-live="polite"></span>
+      {% endif %}
       {% if ticket %}
         <dl class="ticket-verification-details">
           <div><dt>Event</dt><dd>{{ ticket["event_name"] }}</dd></div>
@@ -46,5 +60,47 @@
       {% endif %}
     </section>
   </main>
+  {% if state == 'valid' %}
+    <script>
+      (() => {
+        const button = document.querySelector('[data-celebration-sound]');
+        const status = document.getElementById('celebrationSoundStatus');
+        let audioContext;
+
+        button.addEventListener('click', async () => {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) {
+            status.textContent = 'Celebration sound is not supported on this device.';
+            button.disabled = true;
+            return;
+          }
+
+          try {
+            if (!audioContext) audioContext = new AudioContextClass();
+            await audioContext.resume();
+            const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+            notes.forEach((frequency, index) => {
+              const startAt = audioContext.currentTime + index * 0.12;
+              const oscillator = audioContext.createOscillator();
+              const volume = audioContext.createGain();
+              oscillator.type = 'triangle';
+              oscillator.frequency.setValueAtTime(frequency, startAt);
+              volume.gain.setValueAtTime(0.0001, startAt);
+              volume.gain.linearRampToValueAtTime(0.13, startAt + 0.025);
+              volume.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.5);
+              oscillator.connect(volume);
+              volume.connect(audioContext.destination);
+              oscillator.start(startAt);
+              oscillator.stop(startAt + 0.51);
+            });
+            status.textContent = 'Playing celebration sound.';
+          } catch (error) {
+            console.error('Celebration sound could not be played.', error);
+            status.textContent = 'Sound could not be played. Check your device volume and try again.';
+          }
+        });
+      })();
+    </script>
+  {% endif %}
 </body>
 </html>

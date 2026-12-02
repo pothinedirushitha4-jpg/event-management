@@ -1,6 +1,14 @@
 # NEONVERSE
 
-NEONVERSE is the existing event-booking website, now served by Flask with a SQLite database. Its original page, styling, and JavaScript remain in `event/`.
+NEONVERSE is an event-booking demo with a Flask/SQLite local backend and a browser-only Vercel deployment. The Flask template is in `event/`; shared CSS and JavaScript assets are in `public/static/`.
+
+## Deploy to Vercel (static demo)
+
+Import this repository into Vercel and deploy with the included `vercel.json`. It selects the static `public/` output, so no Python function or database credentials are required.
+
+The Vercel version is a browser-local demo: accounts, bookings, and tickets are stored in that browser's local storage and do not sync across devices or browsers. Admin tools and secure ticket check-in are disabled; the payment flow is simulated and never charges money. A ticket QR can only show details in a browser that has that demo ticket's local data. Do not enter real passwords or payment information.
+
+For shared accounts, bookings, or real ticket validation, deploy the Flask backend with a persistent database instead of the static Vercel demo.
 
 ## Run on Windows
 
@@ -50,17 +58,17 @@ Open the project root folder (the folder containing `app.py`). In **Run and Debu
 - `database.db` is generated on first run and contains accounts, events, bookings, payments, tickets, wishlists, notifications, coupons, and settings.
 - `requirements.txt` lists the Python package needed by the backend.
 - `event/index.html` is the existing NEONVERSE page rendered by Flask.
-- `event/css/style.css` preserves the existing design.
-- `event/js/app.js` runs the existing interface and calls the Flask APIs.
-- `event/js/payment.js` retains the client-side payment display and calculations; the server validates and records the simulated transaction.
-- `event/js/storage.js` keeps non-sensitive browser-side UI state and no longer seeds plaintext demo accounts or bookings.
+- `public/static/css/style.css` preserves the existing design.
+- `public/static/js/app.js` runs the interface and calls the Flask API locally or the browser-local demo adapter on Vercel.
+- `public/static/js/payment.js` handles demo payment display and calculations.
+- `public/static/js/storage.js` stores browser-side UI and demo data.
 - `tests/test_app.py` checks authentication, password hashing, access control, and booking inventory behavior.
 
 ## Security and payment notes
 
 Registration and login use password hashes and server-side sessions. Authenticated write requests require a CSRF token; SQL statements use parameters. Administrator access is controlled by the account configured through `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 
-Each paid ticket gets its own QR link to a server-side verification page. Cancelled or unpaid tickets are rejected, and only an administrator can check in a valid ticket once. The QR uses the site's current address, so it will be usable by anyone only after the site is deployed at a public HTTPS URL; a local `127.0.0.1` address is only reachable on that computer.
+When running with the local Flask backend, each paid ticket gets a QR link to a server-side verification page. Scanning a valid ticket opens a celebratory demo payment-success page; tap its sound button to play the chime because mobile browsers block autoplay. Cancelled or unpaid tickets are rejected, and only an administrator can check in a valid ticket once. On Vercel's static demo, ticket data is browser-local and cannot be verified on another device.
 
 Payments are demonstrations only. UPI, net-banking, wallet, and payment-result controls do not connect to a real payment provider or charge money. Do not enter real payment credentials.
 

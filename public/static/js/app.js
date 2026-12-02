@@ -19,11 +19,13 @@ const $ = (selector, root=document) => root.querySelector(selector);
 const $$ = (selector, root=document) => [...root.querySelectorAll(selector)];
 const app = $('#app');
 const modalRoot = $('#modalRoot');
+const STATIC_DEMO = document.documentElement.dataset.appMode === 'static-demo';
 const formatDate = value => new Date(`${value}T12:00:00`).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
 const formatMoney = value => `₹${Number(value||0).toLocaleString('en-IN')}`;
 const toPaise = rupees => Math.round(Number(rupees || 0) * 100);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 async function apiRequest(path,options={}){
+  if(STATIC_DEMO)return LocalDemoApi.request(path,options);
   const headers={...(options.headers||{}),'X-CSRF-Token':document.querySelector('meta[name="csrf-token"]')?.content||''};
   if(options.body)headers['Content-Type']='application/json';
   const response=await fetch(path,{...options,headers,credentials:'same-origin'});
@@ -108,6 +110,10 @@ function loader(){
 }
 
 function route(){
+  if(STATIC_DEMO){
+    const ticketMatch=location.pathname.match(/^\/tickets\/([A-Za-z0-9_-]+)\/?$/);
+    if(ticketMatch){renderLocalTicketPage(ticketMatch[1]);return}
+  }
   const hash=(location.hash||'#home').replace(/^#/,'');
   const s=session();
   if(hash.startsWith('admin/')&&!s?.admin){location.hash='admin-login';return}
@@ -133,13 +139,13 @@ function eventCard(event){
 function renderLanding(){
   const es=events();
   app.innerHTML=`${publicNav()}<main>
-    <section class="hero" id="home"><div class="hero-content reveal"><div class="eyebrow">Live across the universe</div><h1>EXPERIENCE<br><span class="gradient-text">THE UNREAL.</span></h1><p class="hero-sub">Discover. Connect. Celebrate. Welcome to the next dimension of events.</p><div class="hero-actions"><button class="btn btn-primary" onclick="document.querySelector('#events').scrollIntoView()">EXPLORE EVENTS <i class="fa-solid fa-arrow-right"></i></button><button class="btn btn-outline" onclick="location.hash='admin-login'">HOST AN EVENT</button></div></div><div class="hero-stage"></div><div class="floating-tag one"><i class="fa-solid fa-wifi" style="color:var(--cyan)"></i> &nbsp;12 LIVE WORLDS</div><div class="floating-tag two"><i class="fa-solid fa-location-dot" style="color:var(--pink)"></i> &nbsp;26 CITIES ONLINE</div><div class="ticker"><div class="ticker-track">${Array.from({length:2},()=>es.slice(0,8).map(e=>`<span><i class="fa-solid fa-bolt"></i>${escapeHtml(e.title)} · ${formatDate(e.date)} · ${escapeHtml(e.city)}</span>`).join('')).join('')}</div></div></section>
+    <section class="hero" id="home"><div class="hero-content reveal"><div class="eyebrow">Live across the universe</div><h1>EXPERIENCE<br><span class="gradient-text">THE UNREAL.</span></h1><p class="hero-sub">Discover. Connect. Celebrate. Welcome to the next dimension of events.</p><div class="hero-actions"><button class="btn btn-primary" onclick="document.querySelector('#events').scrollIntoView()">EXPLORE EVENTS <i class="fa-solid fa-arrow-right"></i></button>${STATIC_DEMO?'':"<button class='btn btn-outline' onclick=\"location.hash='admin-login'\">HOST AN EVENT</button>"}</div></div><div class="hero-stage"></div><div class="floating-tag one"><i class="fa-solid fa-wifi" style="color:var(--cyan)"></i> &nbsp;12 LIVE WORLDS</div><div class="floating-tag two"><i class="fa-solid fa-location-dot" style="color:var(--pink)"></i> &nbsp;26 CITIES ONLINE</div><div class="ticker"><div class="ticker-track">${Array.from({length:2},()=>es.slice(0,8).map(e=>`<span><i class="fa-solid fa-bolt"></i>${escapeHtml(e.title)} · ${formatDate(e.date)} · ${escapeHtml(e.city)}</span>`).join('')).join('')}</div></div></section>
     <section class="section" id="events"><div class="section-head reveal"><div><div class="eyebrow">Curated for you</div><h2>Featured<br>Experiences</h2></div><button class="btn btn-outline" onclick="location.hash='login'">View all events <i class="fa-solid fa-arrow-right"></i></button></div><div class="events-grid">${es.slice(0,6).map(eventCard).join('')}</div></section>
     <section class="section" id="categories"><div class="section-head reveal"><div><div class="eyebrow">Explore dimensions</div><h2>Find your<br>frequency</h2></div></div><div class="category-grid">${NV.get('categories',[]).slice(0,8).map((c,i)=>`<article class="category-card reveal" role="button" tabindex="0" data-category="${c.id}" style="--accent:${c.color}" aria-label="Show ${escapeHtml(c.name)} events"><div class="category-icon"><i class="fa-solid ${c.icon}"></i></div><div><h3>${escapeHtml(c.name)}</h3><p>${es.filter(e=>e.category===c.id).length} upcoming experiences</p></div></article>`).join('')}</div></section>
     <section class="section" id="about"><div class="section-head reveal"><div><div class="eyebrow">Built for now</div><h2>Why<br>NEONVERSE</h2></div></div><div class="features"><div class="feature-list">${[
       ['fa-compass','Discover amazing events','AI-curated worlds matched to your mood, interests, and location.'],
       ['fa-ticket','Seamless booking','Reserve, modify, or cancel in just a few elegant taps.'],
-      ['fa-qrcode','Digital tickets','Everything you need, safely organized on every device.'],
+      ['fa-qrcode','Digital tickets',STATIC_DEMO?'Demo tickets are stored only in this browser.':'Everything you need, safely organized on every device.'],
       ['fa-gem','Exclusive experiences','Access limited drops and premium creator-led moments.']
     ].map(f=>`<article class="feature-item reveal"><i class="fa-solid ${f[0]}"></i><h3>${f[1]}</h3><p>${f[2]}</p></article>`).join('')}</div><div class="stats-panel reveal"><div class="stat"><strong data-count="${es.length}">0</strong><span>Total events</span></div><div class="stat"><strong data-count="${users().length}">0</strong><span>Registered users</span></div><div class="stat"><strong data-count="${bookings().length}">0</strong><span>Successful bookings</span></div><div class="stat"><strong data-count="26">0</strong><span>Cities covered</span></div></div></div></section>
     <section class="cta reveal"><div><div class="eyebrow">The moment is now</div><h2>YOUR NEXT UNFORGETTABLE<br>MOMENT STARTS HERE.</h2><button class="btn btn-primary" onclick="location.hash='login'">ENTER NEONVERSE <i class="fa-solid fa-arrow-right"></i></button></div></section>
@@ -217,11 +223,15 @@ function toggleWish(eventId){
 }
 
 function renderAuth(isAdmin=false){
+  if(isAdmin&&STATIC_DEMO){
+    app.innerHTML='<main class="auth-page"><section class="auth-card admin"><a class="brand" href="#home"><i class="fa-solid fa-bolt"></i>NEON<em>VERSE</em></a><div class="eyebrow">Static demo</div><h1>Admin tools are unavailable</h1><p class="auth-copy">This Vercel demo has no server or shared database. Admin sign-in and event management require a secured backend.</p><a class="btn btn-primary" href="#home">BACK TO EVENTS</a></section></main>';
+    return;
+  }
   app.innerHTML=`<main class="auth-page">${isAdmin?'':'<a class="auth-back btn btn-outline btn-sm" href="#home"><i class="fa-solid fa-arrow-left"></i> Home</a>'}<div class="auth-orb a"></div><div class="auth-orb b"></div>
     <section class="auth-card ${isAdmin?'admin':''}">
       <a class="brand" href="#home"><i class="fa-solid fa-bolt"></i>NEON<em>VERSE</em></a>
       <div class="eyebrow">${isAdmin?'Restricted portal':'Welcome back'}</div><h1>${isAdmin?'Admin Command':'Enter the universe'}</h1>
-      <p class="auth-copy">${isAdmin?'Manage worlds, audiences, and live experiences.':'Discover events beyond the ordinary.'}</p>
+      <p class="auth-copy">${isAdmin?'Manage worlds, audiences, and live experiences.':STATIC_DEMO?'Browser-only demo account. Do not use a real password.':'Discover events beyond the ordinary.'}</p>
       ${isAdmin?'':`<div class="auth-options" style="justify-content:flex-start;gap:8px;margin-bottom:14px"><button class="btn btn-primary btn-sm" id="loginTab">Sign in</button><button class="btn btn-outline btn-sm" id="registerTab">Create account</button></div>`}
       <form id="authForm" novalidate>${isAdmin?`
         <div class="field"><label for="email">Email address</label><input id="email" type="email" placeholder="Administrator email" required></div>
@@ -232,7 +242,7 @@ function renderAuth(isAdmin=false){
         <div class="field password-field"><label for="password">Password</label><input id="password" type="password" placeholder="Minimum 8 characters" required><button type="button" class="password-toggle" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div>`}
         <button class="btn btn-primary" type="submit">${isAdmin?'ENTER COMMAND':'ENTER UNIVERSE'} <i class="fa-solid fa-arrow-right"></i></button>
       </form>
-      ${isAdmin?`<p class="auth-switch">Use the administrator credentials configured for this server.</p>`:`<p class="auth-switch">Sign in to manage your tickets and bookings.</p>`}
+      ${isAdmin?`<p class="auth-switch">Use the administrator credentials configured for this server.</p>`:`<p class="auth-switch">${STATIC_DEMO?'Your account and demo activity stay in this browser only.':'Sign in to manage your tickets and bookings.'}</p>`}
     </section>`;
   initAuth(isAdmin);
 }
@@ -382,7 +392,7 @@ function renderCheckout(){
   Object.assign(checkout,amounts);
   sessionStorage.setItem('neonverse_checkout',JSON.stringify(checkout));
   const u=users().find(x=>x.id===checkout.userId);
-  dashShell('user','checkout','Secure Checkout','Simulated demo payment — no real money will be charged.',`<div class="checkout-shell">
+  dashShell('user','checkout',STATIC_DEMO?'Demo Checkout':'Secure Checkout',STATIC_DEMO?'Browser-only simulated payment — no real money is charged or recorded by a server.':'Simulated demo payment — no real money will be charged.',`<div class="checkout-shell">
     <div class="checkout-progress" aria-label="Checkout progress"><div class="checkout-step complete"><span>01</span><strong>Experience</strong></div><i class="fa-solid fa-chevron-right"></i><div class="checkout-step current"><span>02</span><strong>Payment</strong></div><i class="fa-solid fa-chevron-right"></i><div class="checkout-step"><span>03</span><strong>Your tickets</strong></div></div>
     <section class="checkout-order panel"><div class="panel-head"><div><span class="checkout-kicker">YOUR ORDER</span><h3>Experience summary</h3></div><span class="secure-badge"><i class="fa-solid fa-shield-halved"></i> DEMO CHECKOUT</span></div>
       <div class="checkout-event"><img src="${escapeHtml(event.image)}" alt="${escapeHtml(event.title)}"><div><span class="badge" style="position:static">${escapeHtml(event.category)}</span><h2>${escapeHtml(event.title)}</h2><p><i class="fa-solid fa-calendar"></i> ${formatDate(event.date)} · ${escapeHtml(event.startTime)}</p><p><i class="fa-solid fa-location-dot"></i> ${escapeHtml(event.venue)}, ${escapeHtml(event.city)}</p></div></div>
@@ -542,9 +552,64 @@ function openTicket(id){
   if(b.status!=='confirmed'||b.paymentStatus!=='SUCCESS'||ticket.paymentStatus!=='SUCCESS'){toast('Ticket unavailable','This ticket is not valid for admission','error');return}
   const e=events().find(x=>x.id===ticket.eventId)||ticket;if(!e)return;
   const ticketUrl=new URL(`/tickets/${encodeURIComponent(ticket.id)}`,window.location.origin).href;
-  openModal(`<div class="success-modal" style="padding:20px"><div class="ticket"><div class="ticket-main"><div class="ticket-brand"><i class="fa-solid fa-bolt"></i> NEONVERSE</div><h2>${escapeHtml(ticket.eventName)}</h2><div class="ticket-info"><div><span>Attendee</span><strong>${escapeHtml(ticket.attendeeName)}</strong></div><div><span>Booking ID</span><strong>${escapeHtml(b.id)}</strong></div><div><span>Ticket type</span><strong>${escapeHtml(ticket.ticketType)}</strong></div><div><span>Date & time</span><strong>${formatDate(ticket.eventDate)} · ${escapeHtml(ticket.eventTime)}</strong></div><div><span>Venue</span><strong>${escapeHtml(ticket.venue)}, ${escapeHtml(ticket.city)}</strong></div><div><span>Unique ticket ID</span><strong>${escapeHtml(ticket.id)}</strong></div><div><span>Payment status</span><strong style="color:var(--green)">SUCCESS</strong></div></div></div><div class="ticket-qr"><div>${e.image?`<img src="${escapeHtml(e.image)}" alt="" style="width:130px;height:70px;object-fit:cover;border-radius:8px;margin-bottom:8px">`:''}<div class="qr-code" id="ticketQr"></div><div class="ticket-number">SCAN TO VERIFY TICKET</div></div></div></div><p style="text-align:center;color:var(--muted);font-size:12px">Event administrators must sign in to check in this ticket.</p><div style="display:flex;justify-content:center;gap:10px;margin-top:16px"><button class="btn btn-primary" id="printTicket"><i class="fa-solid fa-print"></i>PRINT / SAVE PDF</button><button class="btn btn-outline" data-close>Close</button></div></div>`);
+  openModal(`<div class="success-modal" style="padding:20px"><div class="ticket"><div class="ticket-main"><div class="ticket-brand"><i class="fa-solid fa-bolt"></i> NEONVERSE</div><h2>${escapeHtml(ticket.eventName)}</h2><div class="ticket-info"><div><span>Attendee</span><strong>${escapeHtml(ticket.attendeeName)}</strong></div><div><span>Booking ID</span><strong>${escapeHtml(b.id)}</strong></div><div><span>Ticket type</span><strong>${escapeHtml(ticket.ticketType)}</strong></div><div><span>Date & time</span><strong>${formatDate(ticket.eventDate)} · ${escapeHtml(ticket.eventTime)}</strong></div><div><span>Venue</span><strong>${escapeHtml(ticket.venue)}, ${escapeHtml(ticket.city)}</strong></div><div><span>Unique ticket ID</span><strong>${escapeHtml(ticket.id)}</strong></div><div><span>Payment status</span><strong style="color:var(--green)">SUCCESS</strong></div></div></div><div class="ticket-qr"><div>${e.image?`<img src="${escapeHtml(e.image)}" alt="" style="width:130px;height:70px;object-fit:cover;border-radius:8px;margin-bottom:8px">`:''}<div class="qr-code" id="ticketQr"></div><div class="ticket-number">SCAN TO ${STATIC_DEMO?'VIEW DEMO TICKET':'VERIFY TICKET'}</div></div></div></div><p style="text-align:center;color:var(--muted);font-size:12px">${STATIC_DEMO?'This ticket is stored only in this browser and cannot be verified on another device.':'Event administrators must sign in to check in this ticket.'}</p><div style="display:flex;justify-content:center;gap:10px;margin-top:16px"><button class="btn btn-primary" id="printTicket"><i class="fa-solid fa-print"></i>PRINT / SAVE PDF</button><button class="btn btn-outline" data-close>Close</button></div></div>`);
   renderQrCode($('#ticketQr'),ticketUrl,140);
   $('#printTicket').onclick=()=>window.print();
+}
+
+function bindLocalTicketSound(button,status){
+  let audioContext;
+  button.addEventListener('click',async()=>{
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextClass){status.textContent='Celebration sound is not supported on this device.';button.disabled=true;return}
+    try{
+      if(!audioContext)audioContext=new AudioContextClass();
+      await audioContext.resume();
+      [523.25,659.25,783.99,1046.5,1318.51].forEach((frequency,index)=>{
+        const startAt=audioContext.currentTime+index*.12,oscillator=audioContext.createOscillator(),volume=audioContext.createGain();
+        oscillator.type='triangle';oscillator.frequency.setValueAtTime(frequency,startAt);
+        volume.gain.setValueAtTime(.0001,startAt);volume.gain.linearRampToValueAtTime(.13,startAt+.025);volume.gain.exponentialRampToValueAtTime(.0001,startAt+.5);
+        oscillator.connect(volume);volume.connect(audioContext.destination);oscillator.start(startAt);oscillator.stop(startAt+.51);
+      });
+      status.textContent='Playing celebration sound.';
+    }catch(error){
+      console.error('Celebration sound could not be played.',error);
+      status.textContent='Sound could not be played. Check your device volume and try again.';
+    }
+  });
+}
+
+function renderLocalTicketPage(ticketId){
+  document.body.classList.add('ticket-verification-page');
+  const ticket=NV.get('tickets',[]).find(item=>item.id===ticketId);
+  const booking=ticket&&bookings().find(item=>item.id===ticket.bookingId);
+  const valid=Boolean(ticket&&booking&&booking.status==='confirmed'&&booking.paymentStatus==='SUCCESS'&&ticket.paymentStatus==='SUCCESS');
+  document.title=valid?'Demo payment successful · NEONVERSE':'Demo ticket unavailable · NEONVERSE';
+  if(!valid){
+    app.innerHTML=`<main class="ticket-verification"><a class="brand" href="/"><i class="fa-solid fa-bolt"></i>NEON<em>VERSE</em></a><section class="ticket-verification-card"><span class="ticket-verification-status invalid">LOCAL DEMO ONLY</span><h1>Ticket unavailable</h1><p class="ticket-verification-message">This static demo can only find ticket details in the browser that created them. It has no server to verify tickets across devices.</p><a class="btn btn-outline" href="/">Back to events</a></section></main>`;
+    return;
+  }
+
+  app.innerHTML=`<main class="ticket-verification"><a class="brand" href="/"><i class="fa-solid fa-bolt"></i>NEON<em>VERSE</em></a><section class="ticket-verification-card ticket-success-card">
+    <div class="celebration-confetti" aria-hidden="true">${'<span></span>'.repeat(16)}</div>
+    <div class="success-mark" aria-hidden="true"><i class="fa-solid fa-check"></i></div>
+    <p class="success-kicker">DEMO PAYMENT SUCCESSFUL</p>
+    <span class="ticket-verification-status valid">BROWSER-LOCAL DEMO TICKET</span>
+    <h1>Payment successful!</h1>
+    <p class="success-subtitle">Your demo payment and ticket are saved in this browser only.</p>
+    <dl class="ticket-verification-details">
+      <div><dt>Event</dt><dd>${escapeHtml(ticket.eventName)}</dd></div>
+      <div><dt>Ticket type</dt><dd>${escapeHtml(ticket.ticketType)}</dd></div>
+      <div><dt>Date and time</dt><dd>${escapeHtml(ticket.eventDate)} · ${escapeHtml(ticket.eventTime)}</dd></div>
+      <div><dt>Venue</dt><dd>${escapeHtml(ticket.venue)}, ${escapeHtml(ticket.city)}</dd></div>
+      <div><dt>Ticket ID</dt><dd>${escapeHtml(ticket.id)}</dd></div>
+    </dl>
+    <p class="ticket-verification-message">This is not a real payment or admission credential, and cannot be verified on another device.</p>
+    <button class="btn btn-outline celebration-sound" type="button" id="localTicketSound"><i class="fa-solid fa-volume-high" aria-hidden="true"></i> Play celebration sound</button>
+    <span class="celebration-sound-status" id="localTicketSoundStatus" role="status" aria-live="polite"></span>
+    <a class="btn btn-primary" href="/">Back to events</a>
+  </section></main>`;
+  bindLocalTicketSound($('#localTicketSound'),$('#localTicketSoundStatus'));
 }
 
 function renderWishlist(){

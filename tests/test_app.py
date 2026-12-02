@@ -55,6 +55,12 @@ class EventAppTests(unittest.TestCase):
         self.assertNotIn("password", bootstrap["user"])
         self.assertNotIn("password_hash", bootstrap["user"])
 
+    def test_static_assets_are_served_from_vercel_public_directory(self):
+        response = self.client.get("/static/css/style.css")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("--bg:#070710", response.get_data(as_text=True))
+        response.close()
+
     def test_duplicate_email_and_weak_password_are_rejected(self):
         self.register_user()
         duplicate = self.client.post(
@@ -127,7 +133,9 @@ class EventAppTests(unittest.TestCase):
         )
         self.assertEqual(cancelled.status_code, 200)
         invalid_ticket = self.client.get(f"/tickets/{ticket_id}")
-        self.assertIn("INVALID TICKET", invalid_ticket.get_data(as_text=True))
+        invalid_page = invalid_ticket.get_data(as_text=True)
+        self.assertIn("INVALID TICKET", invalid_page)
+        self.assertNotIn("DEMO PAYMENT SUCCESSFUL", invalid_page)
         restored = self.client.get("/api/bootstrap").get_json()["events"][0]
         self.assertEqual(restored["available"], original_available)
 
@@ -151,7 +159,10 @@ class EventAppTests(unittest.TestCase):
         ticket = self.client.get("/api/bootstrap").get_json()["tickets"][0]
         ticket_path = f"/tickets/{ticket['id']}"
         self.assertRegex(ticket["id"], r"^TKT-[A-F0-9]{32}$")
-        self.assertIn("VALID TICKET", self.client.get(ticket_path).get_data(as_text=True))
+        verified_page = self.client.get(ticket_path).get_data(as_text=True)
+        self.assertIn("TICKET VERIFIED", verified_page)
+        self.assertIn("DEMO PAYMENT SUCCESSFUL", verified_page)
+        self.assertIn("Play celebration sound", verified_page)
         denied = self.client.post(ticket_path, data={"csrf_token": self.csrf})
         self.assertEqual(denied.status_code, 403)
 
@@ -168,6 +179,7 @@ class EventAppTests(unittest.TestCase):
         )
         self.assertEqual(admin_login.status_code, 200)
         admin_page = admin_client.get(ticket_path)
+        self.assertIn("CHECK IN TICKET", admin_page.get_data(as_text=True))
         form_csrf = re.search(
             r'name="csrf_token" value="([^"]+)"',
             admin_page.get_data(as_text=True),
@@ -185,6 +197,9 @@ class EventAppTests(unittest.TestCase):
             ).fetchone()
             self.assertEqual(row["checked_in"], 1)
             self.assertTrue(row["checked_in_at"])
+            checked_in_page = admin_client.get(ticket_path).get_data(as_text=True)
+            self.assertIn("ALREADY CHECKED IN", checked_in_page)
+            self.assertNotIn("DEMO PAYMENT SUCCESSFUL", checked_in_page)
         cancelled = self.client.post(
             f"/api/bookings/{booking_id}/cancel", headers=self.headers
         )

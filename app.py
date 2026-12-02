@@ -10,7 +10,7 @@ from functools import wraps
 from pathlib import Path
 from urllib.parse import urlparse
 
-from flask import Flask, g, jsonify, render_template, request, session
+from flask import Flask, g, jsonify, render_template, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 
@@ -186,8 +186,7 @@ def create_app(test_config=None):
     app = Flask(
         __name__,
         template_folder=str(ROOT / "event"),
-        static_folder=str(ROOT / "event"),
-        static_url_path="/static",
+        static_folder=None,
     )
     app.config.update(
         SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
@@ -207,6 +206,10 @@ def create_app(test_config=None):
 
     with app.app_context():
         initialize_database()
+
+    @app.get("/static/<path:filename>", endpoint="static")
+    def serve_static_file(filename):
+        return send_from_directory(ROOT / "public" / "static", filename)
 
     @app.before_request
     def protect_api_writes():
